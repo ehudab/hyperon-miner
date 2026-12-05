@@ -38,6 +38,58 @@ A missing article pair or category pair contributes 0 (an unknown category also 
 
 Run output: `(EVAL-RESULT (AUC 0.5009226940710074) (valid-impressions 101) (total-impressions 101))`
 
+## 3.1 Surprisingness comparison
+
+A separate PeTTa experiment is provided in `mind_recommender_surprise_experiment.metta`; it leaves the original recommender and its baseline pipeline unchanged.
+
+### 3.1.1 Calculation
+
+The experiment uses the same training behavior data, the same 101 embedded impressions, the same candidate lists, and the same per-impression AUC evaluator as the frequency-based recommender.
+
+For each pair of a history article $h$ and candidate article $c$, a training-only conjunctive pattern is constructed:
+
+```
+(, (Clicked $user h) (Clicked $user c))
+```
+
+The following scores are evaluated:
+
+- **isurp**: the normalized independent-surprisingness result.
+- **IIsurp-old-nary**: the n-ary interval implementation.
+- **IIsurp-old-isurp**: the n-ary interval implementation whose partition estimates use `isurp`.
+- **IIsurp-pln**: excluded because the existing IIsurp-JSD test and its recommender invocation fail under the installed PeTTa runtime.
+
+Two ranking interventions are tested:
+
+- **Blend**: `0.65 × existing-pair-score + 0.35 × surprise-score`.
+- **Replace**: replace the article-confidence component with the surprise score, while retaining `0.3 × category-score`.
+
+The candidate score is still the mean of the resulting history-candidate pair scores. Candidate lists and AUC calculation are unchanged: for every clicked/not-clicked candidate pair, the clicked candidate receives credit 1 when it is scored higher, 0.5 for a tie, and 0 otherwise. An impression contributes only when it has at least one clicked and one non-clicked candidate. The reported AUC is the mean over all 101 valid impressions.
+
+The controls are:
+
+- **Baseline**: the original `0.7 × item-confidence + 0.3 × category-score` pipeline.
+- **Item-only**: item confidence without the category score.
+- **Category-only**: category score without item confidence.
+
+### 3.1.2 Observed results
+
+| Setting | Ranking mode | Valid impressions | AUC |
+|---|---|---:|---:|
+| Baseline | 0.7 item + 0.3 category | 101 | **0.5009226941** |
+| Item-only | Item confidence | 101 | **0.4950495050** |
+| Category-only | Category score | 101 | **0.5108236842** |
+| isurp | Blend | 101 | **0.5009226941** |
+| isurp | Replace item confidence | 101 | **0.5009226941** |
+| IIsurp-old-nary | Blend | 101 | **0.5009226941** |
+| IIsurp-old-nary | Replace item confidence | 101 | **0.5108236842** |
+| IIsurp-old-isurp | Blend | 101 | **0.5009226941** |
+| IIsurp-old-isurp | Replace item confidence | 101 | **0.5108236842** |
+
+The n-ary IIsurp replacement variants improved AUC by approximately `0.0099` over the baseline, from `0.5009` to `0.5108`. However, category-only scoring obtained the same `0.5108`, so the current result does not prove that IIsurp adds predictive value beyond category affinity. The blend mode did not improve over the baseline in this run.
+
+A full bootstrap confidence interval has not yet been computed, and the 101-impression split has not been confirmed as independent or separately reserved. Therefore, the `0.0099` difference is descriptive and exploratory rather than a demonstrated statistically significant improvement.
+
 **Interpretation.** An AUC of 0.50 means the scores carry no usable ranking signal on this evaluation. With 101 impressions the estimate is also noisy: if per-impression AUC has a standard deviation of roughly 0.3 (an assumption, to be measured), the standard error is about 0.03, so the result is within noise of random. We therefore do not claim that the method works or that it fails in general, only that this run shows no evidence of signal.
 
 **Likely explanations to test (not yet verified):**
@@ -46,14 +98,13 @@ Run output: `(EVAL-RESULT (AUC 0.5009226940710074) (valid-impressions 101) (tota
 2. **The category score is weak.** It is averaged over surviving article pairs and is capped at 0.3 of the blend, so it only separates candidates that lack item evidence.
 3. **A pipeline problem.** A bug would also produce 0.5. This needs to be ruled out before anything else.
 
-**Diagnostics to run before the final report:**
+**Diagnostics still needed before a final report:**
 
 - Report **coverage**: the fraction of candidates with a non-zero item score, and with any non-zero score.
-- Add **baselines** on the same impressions: random (expected ≈ 0.5) and global popularity.
-- Run an **ablation**: item only, category only, combined.
+- Add random and global-popularity baselines on the same impressions.
 - Sanity check on a few *training* impressions, where the counts include the clicks being scored. AUC should be clearly above 0.5; if it is not, there is a pipeline bug.
 - Add MRR and nDCG@5/10 and a bootstrap confidence interval over impressions.
-- Repeat on more impressions and a larger training slice.
+- Confirm the split and repeat on more impressions and a larger training slice.
 
 ## 4. Scalability: memory
 
@@ -61,14 +112,15 @@ On larger datasets the pipeline hits a memory bottleneck.
 
 ## 5. Limitations
 
-- One small evaluation (101 impressions) with no baselines yet.
-- No content or semantic signal, only co-click frequency.
+- One small exploratory evaluation (101 impressions) with no bootstrap interval or independently confirmed test split.
+- No content or semantic signal, only co-click frequency and category affinity.
 - Missing evidence is scored as 0, so "never seen together" and "seen to be unrelated" are not distinguished.
 - The category score exists only where article pairs survived mining.
 - No recency weighting of the history.
 
 ## 6. Next steps
 
-1. Replace the fixed 0.7 / 0.3 blend with a support-aware backoff, so pairs with weak evidence lean on the category score.
-2. Test the surprisingness scores as a correction for article popularity.
-3. Add the memory measurements and one scaling plot.
+1. Add random and global-popularity baselines and confirm split provenance.
+2. Compare surprise features with stronger blend weights selected only on validation data.
+3. Add coverage, MRR, nDCG@5/10, and bootstrap confidence intervals.
+4. Add the memory measurements and one scaling plot.
