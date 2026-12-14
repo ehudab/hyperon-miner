@@ -19,6 +19,10 @@ SCRIPT_DIR="$(pwd)/src/main.pl"
 # Update paths inside run.sh
 sed -i "s|./src/main.pl|$SCRIPT_DIR|" run.sh
 
+if ! grep -q -- "--signals=false" run.sh; then
+    sed -i "s|swipl --stack_limit=|swipl --signals=false --stack_limit=|g" run.sh
+fi
+
 # Make run.sh executable
 chmod +x run.sh
 
