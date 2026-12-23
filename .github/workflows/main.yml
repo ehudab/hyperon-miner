@@ -1,17 +1,23 @@
-name: miner-petta CI
+name: benchmark-miner-petta CI
 
 on:
   push:
     branches:
-      - petta-main
+      - benchmark/MIND
   pull_request:
     branches:
-      - petta-main
+      - benchmark/MIND
+  workflow_dispatch:
+    inputs:
+      metta_file:
+        description: 'Path (relative to repo root) of the .metta file to run'
+        required: false
+        default: 'run_miner.metta'
 
 jobs:
-  setup-and-test:
+  run-metta:
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -33,8 +39,15 @@ jobs:
           chmod +x setup.sh
           ./setup.sh
 
-
-      - name: Run PeTTa tests
-        run: python3 scripts/run-tests.py
+      - name: Run MeTTa file and save output
+        run: |
+          python3 scripts/run-single-file.py "${{ github.event.inputs.metta_file || 'run_miner.metta' }}"
         env:
           PATH: ${{ github.workspace }}/PeTTa:${{ env.PATH }}
+
+      - name: Upload output as artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: metta-run-output
+          path: output/metta-run-output.txt

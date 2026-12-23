@@ -1,0 +1,3 @@
+- Looking for patterns like `(, (Clicked $_0 N47020) (Clicked $_0 N8275))` so we can roughly recommend users who clicked on the either to like the other as well.
+- Result file name convention used: `num-of-lines___min-sup___depth`.metta
+- Upto 5k only min-sup of 2 results in wanted patterns and on and for 10k min-sup upto 5.
